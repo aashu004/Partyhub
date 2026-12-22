@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>PartyHub 5</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --card: #1e293b;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --p1: #ef4444;
+    --p2: #3b82f6;
+    --p3: #22c55e;
+    --p4: #f97316;
+    --p5: #a855f7;
+  }
+  * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; font-family: system-ui, -apple-system, sans-serif;
+    background: var(--bg); color: var(--text);
+    display: flex; flex-direction: column; min-height: 100vh;
+    overflow-x: hidden;
+  }
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 18px; background: rgba(30,41,59,0.9);
+    border-bottom: 1px solid #334155;
+  }
+  header h1 { margin: 0; font-size: 1.25rem; letter-spacing: 0.5px; }
+  button {
+    font-family: inherit; cursor: pointer; border: none; border-radius: 12px;
+    font-weight: 700; transition: transform 0.08s ease;
+  }
+  button:active { transform: scale(0.95); }
+  .btn-primary {
+    background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+    color: white; padding: 12px 20px; font-size: 1rem;
+  }
+  .btn-secondary {
+    background: #334155; color: var(--text); padding: 10px 16px; font-size: 0.9rem;
+  }
+  .container { padding: 16px; max-width: 600px; margin: 0 auto; width: 100%; flex: 1; display: flex; flex-direction: column; }
+  .hidden { display: none !important; }
+  .card {
+    background: var(--card); border-radius: 16px; padding: 16px; margin-bottom: 14px;
+    border: 1px solid #334155;
+  }
+  .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .player-count-btns button {
+    flex: 1; padding: 10px; background: #0f172a; color: var(--text);
+    border: 2px solid #334155; font-size: 1.1rem;
+  }
+  .player-count-btns button.active {
+    background: #3b82f6; border-color: #60a5fa;
+  }
+  .player-item {
+    display: flex; align-items: center; gap: 10px; padding: 8px 0;
+    border-bottom: 1px solid #334155;
+  }
+  .player-item:last-child { border-bottom: none; }
+  .dot {
+    width: 30px; height: 30px; border-radius: 50%; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 0.85rem; color: #fff;
+  }
+  .player-item input {
+    flex: 1; background: #0f172a; border: 1px solid #475569; color: #fff;
+    padding: 8px 10px; border-radius: 8px; font-size: 0.95rem;
+  }
+  .score-badge {
+    background: #0f172a; padding: 6px 10px; border-radius: 8px;
+    font-weight: 700; min-width: 58px; text-align: center;
+  }
+  .game-grid { display: grid; gap: 12px; }
+  .game-card {
+    background: linear-gradient(135deg, #1e293b, #0f172a);
+    border: 1px solid #475569; border-radius: 16px; padding: 16px;
+    text-align: left; color: var(--text); display: flex; flex-direction: column; gap: 4px;
+  }
+  .game-card h3 { margin: 0; font-size: 1.15rem; }
+  .game-card p { margin: 0; font-size: 0.88rem; color: var(--muted); }
+
+  /* Reaction & Tap Sprint Shared */
+  .tap-zone {
+    flex: 1; min-height: 280px; border-radius: 20px; display: flex;
+    flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; padding: 20px; font-size: 1.6rem; font-weight: 800;
+    background: #334155; cursor: pointer;
+  }
+  .tap-zone.wait { background: #dc2626; }
+  .tap-zone.go { background: #16a34a; }
+  .tap-zone.sprint { background: #2563eb; }
+  .sub-text { font-size: 1rem; font-weight: 500; opacity: 0.9; margin-top: 8px; }
+
+  /* Memory Game */
+  .memory-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 16px 0;
+  }
+  .mem-btn {
+    height: 110px; border-radius: 16px; opacity: 0.55; transition: opacity 0.12s, transform 0.1s;
+    border: 3px solid rgba(255,255,255,0.15);
+  }
+  .mem-btn.lit { opacity: 1; transform: scale(1.04); box-shadow: 0 0 24px rgba(255,255,255,0.6); }
+
+  /* Winner Overlay */
+  .overlay {
+    position: fixed; inset: 0; background: rgba(15,23,42,0.92);
+    display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 50;
+  }
+  .modal {
+    background: var(--card); border-radius: 20px; padding: 24px; max-width: 380px;
+    width: 100%; text-align: center; border: 1px solid #475569;
+  }
+  .modal h2 { margin: 0 0 8px; font-size: 1.6rem; }
+  .modal p { color: var(--muted); margin: 0 0 18px; }
+  .confetti { position: fixed; top: -10px; width: 10px; height: 10px; z-index: 60; animation: fall 2.6s linear forwards; }
+  @keyframes fall {
+    to { transform: translateY(105vh) rotate(720deg); opacity: 0; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>PartyHub 5</h1>
+  <button id="homeBtn" class="btn-secondary hidden" onclick="goHome()">Hub</button>
+</header>
+
+<div class="container">
+  <!-- LOBBY -->
+  <div id="lobbyView">
+    <div class="card">
+      <div style="margin-bottom:8px;font-weight:700;">Players (2 – 5)</div>
+      <div class="row player-count-btns" id="countBtns"></div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="justify-content:space-between;margin-bottom:6px;">
+        <span style="font-weight:700;">Players & Scores</span>
+        <button class="btn-secondary" style="padding:5px 10px;font-size:0.8rem;" onclick="resetScores()">Reset Scores</button>
+      </div>
+      <div id="playerList"></div>
+    </div>
+
+    <div class="game-grid">
+      <button class="game-card" onclick="startReactionGame()">
+        <h3>Reaction Tap</h3>
+        <p>Pass-and-play reflex test. Tap as soon as the screen turns GREEN!</p>
+      </button>
+      <button class="game-card" onclick="startMemoryGame()">
+        <h3>Color Memory</h3>
+        <p>Watch the flashing colors and repeat the pattern to survive.</p>
+      </button>
+      <button class="game-card" onclick="startSprintGame()">
+        <h3>Tap Sprint</h3>
+        <p>10 seconds per player. Most taps wins the round!</p>
+      </button>
+    </div>
+  </div>
+
+  <!-- REACTION VIEW -->
+  <div id="reactionView" class="hidden" style="flex:1;display:flex;flex-direction:column;">
+    <div class="card row" style="justify-content:space-between;">
+      <span id="reactTurnLabel" style="font-weight:700;">Player 1</span>
+      <span id="reactRoundInfo" style="color:var(--muted);font-size:0.9rem;">Turn 1/2</span>
+    </div>
+    <div id="reactZone" class="tap-zone" onclick="handleReactTap()">
+      <div id="reactMainText">Tap to Start</div>
+      <div id="reactSubText" class="sub-text">Pass the phone to this player</div>
+    </div>
+  </div>
+
+  <!-- MEMORY VIEW -->
+  <div id="memoryView" class="hidden">
+    <div class="card row" style="justify-content:space-between;">
+      <span id="memTurnLabel" style="font-weight:700;">Player 1</span>
+      <span id="memLevelLabel" style="color:var(--muted);">Level 1</span>
+    </div>
+    <div id="memStatus" style="text-align:center;font-weight:700;font-size:1.1rem;margin:8px 0;">Get Ready!</div>
+    <div class="memory-grid">
+      <button class="mem-btn" style="background:#ef4444;" onclick="pressMem(0)"></button>
+      <button class="mem-btn" style="background:#3b82f6;" onclick="pressMem(1)"></button>
+      <button class="mem-btn" style="background:#22c55e;" onclick="pressMem(2)"></button>
+      <button class="mem-btn" style="background:#facc15;" onclick="pressMem(3)"></button>
+    </div>
+    <button id="memReadyBtn" class="btn-primary" style="width:100%;" onclick="playMemSequence()">Show Pattern</button>
+  </div>
+
+  <!-- SPRINT VIEW -->
+  <div id="sprintView" class="hidden" style="flex:1;display:flex;flex-direction:column;">
+    <div class="card row" style="justify-content:space-between;">
+      <span id="sprintTurnLabel" style="font-weight:700;">Player 1</span>
+      <span id="sprintTimer" style="font-weight:800;font-size:1.2rem;color:#38bdf8;">10.0s</span>
+    </div>
+    <div id="sprintZone" class="tap-zone sprint" onclick="handleSprintTap()">
+      <div id="sprintCount" style="font-size:3rem;">0</div>
+      <div id="sprintSub" class="sub-text">Tap here to start your 10s sprint!</div>
+    </div>
+  </div>
+</div>
+
+<!-- WINNER MODAL -->
+<div id="winnerOverlay" class="overlay hidden">
+  <div class="modal">
+    <h2 id="winnerTitle">Winner!</h2>
+    <p id="winnerDesc"></p>
+    <div id="roundResults" style="text-align:left;background:#0f172a;padding:12px;border-radius:12px;margin-bottom:16px;font-size:0.9rem;"></div>
+    <div class="row">
+      <button class="btn-primary" style="flex:1;" onclick="playAgain()">Play Again</button>
+      <button class="btn-secondary" style="flex:1;" onclick="goHome()">Back to Hub</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const COLORS = ['#ef4444','#3b82f6','#22c55e','#f97316','#a855f7'];
+let state = JSON.parse(localStorage.getItem('partyhub5_state') || 'null') || {
+  count: 3,
+  players: [
+    { name: 'Player 1', score: 0 },
+    { name: 'Player 2', score: 0 },
+    { name: 'Player 3', score: 0 },
+    { name: 'Player 4', score: 0 },
+    { name: 'Player 5', score: 0 }
+  ]
+};
+let lastGame = '';
+let audioCtx = null;
+
+function beep(freq = 520, dur = 0.08, type = 'sine') {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.value = freq;
+    gain.gain.value = 0.08;
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start();
+    setTimeout(() => osc.stop(), dur * 1000);
+  } catch(e) {}
+}
+
+function saveState() {
+  localStorage.setItem('partyhub5_state', JSON.stringify(state));
+}
+
+function renderLobby() {
+  const countBtns = document.getElementById('countBtns');
+  countBtns.innerHTML = '';
+  for (let i = 2; i <= 5; i++) {
+    const b = document.createElement('button');
+    b.textContent = i;
+    if (state.count === i) b.classList.add('active');
+    b.onclick = () => { state.count = i; saveState(); renderLobby(); };
+    countBtns.appendChild(b);
+  }
+  const list = document.getElementById('playerList');
+  list.innerHTML = '';
+  for (let i = 0; i < state.count; i++) {
+    const row = document.createElement('div');
+    row.className = 'player-item';
+    row.innerHTML = `
+      <div class="dot" style="background:${COLORS[i]}">P${i+1}</div>
+      <input value="${state.players[i].name}" maxlength="14" />
+      <div class="score-badge">${state.players[i].score} pts</div>
+    `;
+    row.querySelector('input').oninput = (e) => {
+      state.players[i].name = e.target.value || `Player ${i+1}`;
+      saveState();
+    };
+    list.appendChild(row);
+  }
+}
+
+function resetScores() {
+  state.players.forEach(p => p.score = 0);
+  saveState(); renderLobby();
+}
+
+function showView(id) {
+  ['lobbyView','reactionView','memoryView','sprintView'].forEach(v => {
+    document.getElementById(v).classList.add('hidden');
+  });
+  document.getElementById(id).classList.remove('hidden');
+  document.getElementById('homeBtn').classList.toggle('hidden', id === 'lobbyView');
+}
+
+function goHome() {
+  clearTimeout(reactTimer);
+  clearInterval(sprintInterval);
+  document.getElementById('winnerOverlay').classList.add('hidden');
+  renderLobby();
+  showView('lobbyView');
+}
+
+function playAgain() {
+  document.getElementById('winnerOverlay').classList.add('hidden');
+  if (lastGame === 'reaction') startReactionGame();
+  if (lastGame === 'memory') startMemoryGame();
+  if (lastGame === 'sprint') startSprintGame();
+}
+
+function launchConfetti() {
+  for (let i = 0; i < 40; i++) {
+    const c = document.createElement('div');
+    c.className = 'confetti';
+    c.style.left = Math.random() * 100 + 'vw';
+    c.style.background = COLORS[i % COLORS.length];
+    c.style.animationDuration = (1.8 + Math.random() * 1.4) + 's';
+    document.body.appendChild(c);
+    setTimeout(() => c.remove(), 3200);
+  }
+}
+
+function showWinner(winnerIdx, title, desc, lines) {
+  if (winnerIdx >= 0) {
+    state.players[winnerIdx].score += 1;
+    saveState();
+  }
+  document.getElementById('winnerTitle').textContent = title;
+  document.getElementById('winnerDesc').textContent = desc;
+  document.getElementById('roundResults').innerHTML = lines.join('<br>');
+  document.getElementById('winnerOverlay').classList.remove('hidden');
+  beep(660, 0.12); setTimeout(() => beep(880, 0.18), 120);
+  launchConfetti();
+}
+
+/* ====== 1. REACTION TAP ====== */
+let rIdx = 0, rPhase = 'idle', reactTimer = null, reactStart = 0, rTimes = [];
+function startReactionGame() {
+  lastGame = 'reaction'; rIdx = 0; rTimes = [];
+  showView('reactionView');
+  setupReactTurn();
+}
+function setupReactTurn() {
+  rPhase = 'idle';
+  const z = document.getElementById('reactZone');
+  z.className = 'tap-zone';
+  document.getElementById('reactTurnLabel').textContent = state.players[rIdx].name;
+  document.getElementById('reactTurnLabel').style.color = COLORS[rIdx];
+  document.getElementById('reactRoundInfo').textContent = `Turn ${rIdx+1}/${state.count}`;
+  document.getElementById('reactMainText').textContent = 'Tap to Start';
+  document.getElementById('reactSubText').textContent = `Hand phone to ${state.players[rIdx].name}`;
+}
+function handleReactTap() {
+  const z = document.getElementById('reactZone');
+  if (rPhase === 'idle') {
+    rPhase = 'wait';
+    z.className = 'tap-zone wait';
+    document.getElementById('reactMainText').textContent = 'WAIT...';
+    document.getElementById('reactSubText').textContent = 'Tap when it turns GREEN';
+    reactTimer = setTimeout(() => {
+      rPhase = 'go';
+      z.className = 'tap-zone go';
+      document.getElementById('reactMainText').textContent = 'TAP NOW!';
+      document.getElementById('reactSubText').textContent = '';
+      reactStart = performance.now();
+      beep(740, 0.08);
+    }, 1500 + Math.random() * 2500);
+  } else if (rPhase === 'wait') {
+    clearTimeout(reactTimer);
+    beep(180, 0.25, 'sawtooth');
+    recordReact(9999, 'Too early! (+Penalty)');
+  } else if (rPhase === 'go') {
+    const ms = Math.round(performance.now() - reactStart);
+    beep(580, 0.08);
+    recordReact(ms, `${ms} ms`);
+  } else if (rPhase === 'done') {
+    rIdx++;
+    if (rIdx < state.count) setupReactTurn();
+    else finishReaction();
+  }
+}
+function recordReact(ms, label) {
+  rPhase = 'done';
+  rTimes.push({ idx: rIdx, ms, label });
+  document.getElementById('reactZone').className = 'tap-zone';
+  document.getElementById('reactMainText').textContent = label;
+  document.getElementById('reactSubText').textContent = rIdx+1 < state.count ? 'Tap for next player' : 'Tap to see Winner!';
+}
+function finishReaction() {
+  rTimes.sort((a,b) => a.ms - b.ms);
+  const w = rTimes[0];
+  const lines = rTimes.map((t, i) => `${i+1}. ${state.players[t.idx].name}: ${t.label}`);
+  showWinner(w.idx, `${state.players[w.idx].name} Wins!`, 'Fastest reaction time!', lines);
+}
+
+/* ====== 2. COLOR MEMORY ====== */
+let mSeq = [], mAlive = [], mTurn = 0, mStep = 0, mAccept = false;
+const MEM_FREQS = [330, 415, 523, 659];
+function startMemoryGame() {
+  lastGame = 'memory';
+  mAlive = Array.from({length: state.count}, (_, i) => i);
+  mSeq = [Math.floor(Math.random() * 4)];
+  mTurn = 0; mStep = 0; mAccept = false;
+  showView('memoryView');
+  updateMemUI();
+}
+function updateMemUI() {
+  const pIdx = mAlive[mTurn];
+  document.getElementById('memTurnLabel').textContent = state.players[pIdx].name;
+  document.getElementById('memTurnLabel').style.color = COLORS[pIdx];
+  document.getElementById('memLevelLabel').textContent = `Length: ${mSeq.length}`;
+  document.getElementById('memStatus').textContent = 'Tap "Show Pattern" when ready';
+  document.getElementById('memReadyBtn').classList.remove('hidden');
+}
+function flashMemBtn(btnIdx) {
+  const btns = document.querySelectorAll('.mem-btn');
+  btns[btnIdx].classList.add('lit');
+  beep(MEM_FREQS[btnIdx], 0.16);
+  setTimeout(() => btns[btnIdx].classList.remove('lit'), 320);
+}
+function playMemSequence() {
+  document.getElementById('memReadyBtn').classList.add('hidden');
+  document.getElementById('memStatus').textContent = 'Watch carefully...';
+  mAccept = false; mStep = 0;
+  mSeq.forEach((b, i) => {
+    setTimeout(() => flashMemBtn(b), i * 520 + 250);
+  });
+  setTimeout(() => {
+    mAccept = true;
+    document.getElementById('memStatus').textContent = 'Your turn! Repeat the pattern';
+  }, mSeq.length * 520 + 300);
+}
+function pressMem(btnIdx) {
+  if (!mAccept) return;
+  flashMemBtn(btnIdx);
+  if (btnIdx !== mSeq[mStep]) {
+    mAccept = false;
+    beep(160, 0.3, 'sawtooth');
+    const outPlayer = mAlive.splice(mTurn, 1)[0];
+    document.getElementById('memStatus').textContent = `${state.players[outPlayer].name} is OUT!`;
+    setTimeout(() => {
+      if (mAlive.length === 1) {
+        const w = mAlive[0];
+        showWinner(w, `${state.players[w].name} Wins!`, 'Last player standing in Color Memory!', [`Max pattern length: ${mSeq.length}`]);
+      } else {
+        mTurn = mTurn % mAlive.length;
+        updateMemUI();
+      }
+    }, 900);
+    return;
+  }
+  mStep++;
+  if (mStep === mSeq.length) {
+    mAccept = false;
+    document.getElementById('memStatus').textContent = 'Nice! Next player...';
+    setTimeout(() => {
+      mTurn = (mTurn + 1) % mAlive.length;
+      if (mTurn === 0) mSeq.push(Math.floor(Math.random() * 4));
+      updateMemUI();
+    }, 700);
+  }
+}
+
+/* ====== 3. TAP SPRINT ====== */
+let sIdx = 0, sCount = 0, sActive = false, sDone = false, sTime = 10, sprintInterval = null, sResults = [];
+function startSprintGame() {
+  lastGame = 'sprint'; sIdx = 0; sResults = [];
+  showView('sprintView');
+  setupSprintTurn();
+}
+function setupSprintTurn() {
+  sCount = 0; sActive = false; sDone = false; sTime = 10;
+  document.getElementById('sprintTurnLabel').textContent = state.players[sIdx].name;
+  document.getElementById('sprintTurnLabel').style.color = COLORS[sIdx];
+  document.getElementById('sprintTimer').textContent = '10.0s';
+  document.getElementById('sprintCount').textContent = '0';
+  document.getElementById('sprintSub').textContent = 'Tap here to start your 10s sprint!';
+}
+function handleSprintTap() {
+  if (sDone) {
+    sIdx++;
+    if (sIdx < state.count) setupSprintTurn();
+    else {
+      sResults.sort((a,b) => b.taps - a.taps);
+      const w = sResults[0];
+      const lines = sResults.map((r,i) => `${i+1}. ${state.players[r.idx].name}: ${r.taps} taps`);
+      showWinner(w.idx, `${state.players[w.idx].name} Wins!`, 'Fastest fingers in Tap Sprint!', lines);
+    }
+    return;
+  }
+  if (!sActive) {
+    sActive = true;
+    document.getElementById('sprintSub').textContent = 'GO! TAP FAST!';
+    sprintInterval = setInterval(() => {
+      sTime -= 0.1;
+      if (sTime <= 0) {
+        clearInterval(sprintInterval);
+        sActive = false; sDone = true;
+        document.getElementById('sprintTimer').textContent = '0.0s';
+        document.getElementById('sprintSub').textContent = sIdx+1 < state.count ? 'Time up! Tap for next player' : 'Time up! Tap for Winner!';
+        sResults.push({ idx: sIdx, taps: sCount });
+        beep(300, 0.25);
+      } else {
+        document.getElementById('sprintTimer').textContent = sTime.toFixed(1) + 's';
+      }
+    }, 100);
+  }
+  sCount++;
+  document.getElementById('sprintCount').textContent = sCount;
+  beep(480 + (sCount % 8) * 30, 0.03);
+}
+
+renderLobby();
+</script>
+</body>
+</html>
+
